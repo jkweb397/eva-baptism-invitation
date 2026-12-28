@@ -68,6 +68,7 @@ body:before{top:7%;left:-15px}body:after{bottom:7%;right:-20px;animation-delay:-
 </head>
 <body>
 <button class="music-control" id="musicToggle" type="button" aria-label="Toggle background music">♫ Music: Off</button>
+<audio id="bgMusic" src="background-music.mp3" preload="metadata" loop></audio>
 <main class="wrap">
   <section class="screen envelope-stage" id="stage" aria-label="Tap to open the invitation">
     <div>
@@ -153,47 +154,28 @@ function updateCountdown(){
 }
 updateCountdown();setInterval(updateCountdown,1000);
 
-// Original gentle ambient score generated in-browser: soft piano-like notes and warm bell tones.
-// No external song or copyrighted recording is embedded.
-let audioCtx=null, master=null, musicTimer=null, musicOn=false, noteIndex=0;
-const melody=[523.25,659.25,783.99,659.25,587.33,698.46,783.99,698.46,523.25,659.25,880,783.99,698.46,659.25,587.33,523.25];
-function playNote(freq,when,duration,volume,type='sine'){
-  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
-  osc.type=type;osc.frequency.setValueAtTime(freq,when);
-  gain.gain.setValueAtTime(0.0001,when);
-  gain.gain.exponentialRampToValueAtTime(volume,when+0.08);
-  gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);
-  osc.connect(gain);gain.connect(master);osc.start(when);osc.stop(when+duration+0.03);
-}
-function scheduleMusic(){
-  if(!musicOn||!audioCtx)return;
-  const now=audioCtx.currentTime;
-  const f=melody[noteIndex%melody.length];
-  playNote(f,now,2.3,0.045,'sine');
-  playNote(f*2,now+0.04,1.6,0.012,'triangle');
-  // Soft sustained harmony under the melody
-  const chords=[[261.63,392],[293.66,440],[220,329.63],[246.94,369.99]];
-  if(noteIndex%4===0){const chord=chords[(noteIndex/4)%chords.length];chord.forEach(n=>playNote(n,now,3.6,0.012,'sine'));}
-  noteIndex++;musicTimer=setTimeout(scheduleMusic,850);
-}
-function startMusic(){
-  if(musicOn)return;
-  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  if(!AudioContextClass){document.getElementById('musicToggle').textContent='♫ Music unavailable';return;}
-  if(!audioCtx){audioCtx=new AudioContextClass();master=audioCtx.createGain();master.gain.value=0.55;master.connect(audioCtx.destination);}
-  audioCtx.resume().then(()=>{musicOn=true;document.getElementById('musicToggle').textContent='♫ Music: On';scheduleMusic();}).catch(()=>{});
+// Background score supplied for this invitation. The browser starts it after the guest taps the envelope.
+const bgMusic=document.getElementById('bgMusic');
+bgMusic.volume=0.32;
+let musicOn=false;
+async function startMusic(){
+  try{
+    await bgMusic.play();
+    musicOn=true;
+    document.getElementById('musicToggle').textContent='♫ Music: On';
+  }catch(error){
+    musicOn=false;
+    document.getElementById('musicToggle').textContent='♫ Tap for Music';
+  }
 }
 function stopMusic(){
-  musicOn=false;clearTimeout(musicTimer);
-  if(master&&audioCtx)master.gain.setTargetAtTime(0,audioCtx.currentTime,0.12);
+  bgMusic.pause();
+  musicOn=false;
   document.getElementById('musicToggle').textContent='♫ Music: Off';
 }
 document.getElementById('musicToggle').addEventListener('click',()=>{
-  if(musicOn){stopMusic();}
-  else{
-    if(master&&audioCtx)master.gain.setTargetAtTime(0.55,audioCtx.currentTime,0.2);
-    startMusic();
-  }
+  if(musicOn) stopMusic();
+  else startMusic();
 });
 </script>
 </body>
